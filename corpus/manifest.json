@@ -1,0 +1,172 @@
+[
+  {
+    "path": "deployer/novara-ai-policy-v3.1.pdf",
+    "corpus_tag": "DEP",
+    "size_bytes": 169883,
+    "sha256_short": "a80ae3a67ae5c08f",
+    "word_count": 0,
+    "source_url": "\u2014 Fictive (Novara fabricated for project) \u2014",
+    "doc_pub_date": "2025-03-01 (fictive)",
+    "fetch_date": "2026-05-02"
+  },
+  {
+    "path": "deployer/novara-ai-policy-v3.1.txt",
+    "corpus_tag": "DEP",
+    "size_bytes": 27549,
+    "sha256_short": "215d8fbc00cbcbdb",
+    "word_count": 3994,
+    "source_url": "\u2014 Fictive (Novara fabricated for project) \u2014",
+    "doc_pub_date": "\u2014",
+    "fetch_date": "2026-05-02"
+  },
+  {
+    "path": "deployer-extras/novara-2025-ai-governance-report.md",
+    "corpus_tag": "DEP",
+    "size_bytes": 13889,
+    "sha256_short": "a99b9c6343316b83",
+    "word_count": 2113,
+    "source_url": "\u2014 Fictive (Novara fabricated for project) \u2014",
+    "doc_pub_date": "2026-02-28 (fictive)",
+    "fetch_date": "2026-05-02"
+  },
+  {
+    "path": "deployer-extras/novara-talentlens-dpia.md",
+    "corpus_tag": "DEP",
+    "size_bytes": 13033,
+    "sha256_short": "4bbcbda267147404",
+    "word_count": 2013,
+    "source_url": "\u2014 Fictive (Novara fabricated for project) \u2014",
+    "doc_pub_date": "2025-02-12 (fictive)",
+    "fetch_date": "2026-05-02"
+  },
+  {
+    "path": "deployer-extras/novara-talentlens-model-card.md",
+    "corpus_tag": "DEP",
+    "size_bytes": 12749,
+    "sha256_short": "9aef163f6b38c027",
+    "word_count": 1790,
+    "source_url": "\u2014 Fictive (Novara fabricated for project) \u2014",
+    "doc_pub_date": "2025-01-15 (fictive)",
+    "fetch_date": "2026-05-02"
+  },
+  {
+    "path": "deployer-extras/novara-talentlens-model-intake-assessment.md",
+    "corpus_tag": "DEP",
+    "size_bytes": 9744,
+    "sha256_short": "e2f2d1809b704904",
+    "word_count": 1489,
+    "source_url": "\u2014 Fictive (Novara fabricated for project) \u2014",
+    "doc_pub_date": "2025-01-15 (fictive)",
+    "fetch_date": "2026-05-02"
+  },
+  {
+    "path": "deployer-extras/novara-talentlens-transparency-notice.md",
+    "corpus_tag": "DEP",
+    "size_bytes": 6016,
+    "sha256_short": "ebd621b0001753ce",
+    "word_count": 938,
+    "source_url": "\u2014 Fictive (Novara fabricated for project) \u2014",
+    "doc_pub_date": "2025-03-01 (fictive)",
+    "fetch_date": "2026-05-02"
+  },
+  {
+    "path": "regulation/eu-ai-act-2024-1689.pdf",
+    "corpus_tag": "REG",
+    "size_bytes": 1606488,
+    "sha256_short": "0955714a0b0ab19a",
+    "word_count": 0,
+    "source_url": "https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ:L_202401689",
+    "doc_pub_date": "2024-07-12",
+    "fetch_date": "2026-05-02"
+  },
+  {
+    "path": "regulation/eu-ai-act-2024-1689.txt",
+    "corpus_tag": "REG",
+    "size_bytes": 740312,
+    "sha256_short": "5927aa360d1fa9c9",
+    "word_count": 93565,
+    "source_url": "https://eur-lex.europa.eu/legal-content/EN/TXT/PDF/?uri=OJ:L_202401689",
+    "doc_pub_date": "\u2014",
+    "fetch_date": "2026-05-02"
+  },
+  {
+    "path": "regulation/uk-gdpr-art-13.txt",
+    "corpus_tag": "REG",
+    "size_bytes": 3216,
+    "sha256_short": "94945eae1c8bf262",
+    "word_count": 526,
+    "source_url": "https://gdpr-info.eu/art-13-gdpr/",
+    "doc_pub_date": "\u2014",
+    "fetch_date": "2026-05-02"
+  },
+  {
+    "path": "regulation/uk-gdpr-art-14.txt",
+    "corpus_tag": "REG",
+    "size_bytes": 5384,
+    "sha256_short": "1e659e173eb4ff23",
+    "word_count": 776,
+    "source_url": "https://gdpr-info.eu/art-14-gdpr/",
+    "doc_pub_date": "\u2014",
+    "fetch_date": "2026-05-02"
+  },
+  {
+    "path": "regulation/uk-gdpr-art-22.txt",
+    "corpus_tag": "REG",
+    "size_bytes": 1376,
+    "sha256_short": "a3b18e8e212ca58f",
+    "word_count": 223,
+    "source_url": "https://gdpr-info.eu/art-22-gdpr/",
+    "doc_pub_date": "\u2014",
+    "fetch_date": "2026-05-02"
+  },
+  {
+    "path": "regulation/uk-gdpr-art-28.txt",
+    "corpus_tag": "REG",
+    "size_bytes": 5511,
+    "sha256_short": "e60d6e5bcfa447a1",
+    "word_count": 874,
+    "source_url": "https://gdpr-info.eu/art-28-gdpr/",
+    "doc_pub_date": "\u2014",
+    "fetch_date": "2026-05-02"
+  },
+  {
+    "path": "regulation/uk-gdpr-art-35.txt",
+    "corpus_tag": "REG",
+    "size_bytes": 4431,
+    "sha256_short": "78e04cfcc8bb75fb",
+    "word_count": 702,
+    "source_url": "https://gdpr-info.eu/art-35-gdpr/",
+    "doc_pub_date": "\u2014",
+    "fetch_date": "2026-05-02"
+  },
+  {
+    "path": "regulation/uk-gdpr-art-5.txt",
+    "corpus_tag": "REG",
+    "size_bytes": 2804,
+    "sha256_short": "24412bec299ded45",
+    "word_count": 334,
+    "source_url": "https://gdpr-info.eu/art-5-gdpr/",
+    "doc_pub_date": "\u2014",
+    "fetch_date": "2026-05-02"
+  },
+  {
+    "path": "regulation/uk-gdpr-art-6.txt",
+    "corpus_tag": "REG",
+    "size_bytes": 5417,
+    "sha256_short": "cd6a32c3b1b0348e",
+    "word_count": 769,
+    "source_url": "https://gdpr-info.eu/art-6-gdpr/",
+    "doc_pub_date": "\u2014",
+    "fetch_date": "2026-05-02"
+  },
+  {
+    "path": "regulation/uk-gdpr-art-9.txt",
+    "corpus_tag": "REG",
+    "size_bytes": 5595,
+    "sha256_short": "e91a3930a54bf9cd",
+    "word_count": 802,
+    "source_url": "https://gdpr-info.eu/art-9-gdpr/",
+    "doc_pub_date": "\u2014",
+    "fetch_date": "2026-05-02"
+  }
+]
