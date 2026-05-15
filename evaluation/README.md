@@ -8,7 +8,6 @@ Deterministic evaluation suite for the compliance gap analysis system.
 |---|---|
 | `eval_run.py` | The evaluation script. Generates outputs for the 50 gold-set queries with Gemma 2-2B + BGE-large, then computes two deterministic metrics. |
 | `evaluation-goldset.md` | The 50-query gold set, with acceptable chunk_ids, expected gap status, and per-query verification notes for each query. |
-| `COLAB_INSTRUCTIONS.md` | Step-by-step guide for running the generation phase on Colab GPU (the practical option for ≤16 GB hardware). |
 
 ## What the script measures
 
@@ -21,21 +20,22 @@ A third axis — substance correctness of the generated gap — is assessed by h
 
 ## How to run
 
-### Colab (recommended)
+The generation phase needs a GPU; the full 50-query pass plus metrics takes
+~10–15 minutes on a free Colab T4. On Colab:
 
-See `COLAB_INSTRUCTIONS.md`. The full 50-query pass plus metrics takes ~10–15 minutes on a free T4 GPU.
+1. **Runtime → Change runtime type → GPU (T4)**.
+2. Clone this repo into the session and `pip install -r requirements.txt`.
+3. Add `HF_TOKEN` as a Colab secret (the LLM is gated on HuggingFace).
+4. Run `!python evaluation/eval_run.py`.
 
-### Locally (if you have GPU or accept slow CPU runs)
+The script auto-resumes from any cached `system-outputs.json`, so it can be
+re-run safely if the session disconnects.
 
-```bash
-.venv/bin/python evaluation/eval_run.py
-```
-
-The script auto-resumes from any cached `system-outputs.json` — useful if you've already done the slow generation phase on Colab and just want to re-run the metrics locally.
+Locally (CPU works but is slow): `python evaluation/eval_run.py`.
 
 ### Workflow split
 
-- **Generation phase** (slow, requires LLM): produces `system-outputs.json`. Best run on Colab.
+- **Generation phase** (slow, requires LLM): produces `system-outputs.json`.
 - **Metrics phase** (fast, deterministic, no LLM): reads `system-outputs.json`, writes `evaluation-results.md` and `system-outputs.md`. Runs in ~30 seconds locally on any machine.
 
 ## Runtime outputs (not committed)
@@ -44,14 +44,14 @@ The script produces these files inside `evaluation/`; they are gitignored:
 
 - `system-outputs.json` — machine-readable cache of all 50 generated outputs and retrieval context. Used as the input for the metrics phase.
 - `system-outputs.md` — human-readable record of the same.
-- `evaluation-results.md` — the four metrics with per-query tables and aggregates.
+- `evaluation-results.md` — the two metrics with per-query tables and aggregates.
 - `eval_run.log` — runtime log.
 
 Re-running `eval_run.py` regenerates all four.
 
 ## Dependencies
 
-The repo's pinned `requirements.txt` covers everything the script needs (`transformers==4.46.3`, `sentence-transformers==3.3.1`, `torch==2.5.1`, `accelerate==1.1.1`, `spacy==3.8.2`, `diskcache==5.6.3`). No extra packages are required beyond `pip install -r requirements.txt`.
+The repo's pinned `requirements.txt` covers everything the script needs (`transformers==4.46.3`, `sentence-transformers==3.3.1`, `torch==2.5.1`, `accelerate==1.1.1`, `spacy==3.8.2`). No extra packages are required beyond `pip install -r requirements.txt`.
 
 ## Gold-set status labels
 

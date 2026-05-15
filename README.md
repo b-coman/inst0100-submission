@@ -50,9 +50,8 @@ Retrieval grounding (based on BGE cosine across top-5 chunks):
 A separate 50-query deterministic evaluation suite lives in
 [`evaluation/`](evaluation/), with two automated metrics (recall@5 and
 citation accuracy) plus a human substance-correctness rubric. See
-[`evaluation/README.md`](evaluation/README.md) and
-[`evaluation/COLAB_INSTRUCTIONS.md`](evaluation/COLAB_INSTRUCTIONS.md)
-to reproduce.
+[`evaluation/README.md`](evaluation/README.md) for the run instructions
+and the gold-set structure.
 
 ---
 
@@ -69,7 +68,7 @@ scripts/                corpus integrity + manifest utilities
 
 The local LLM (`google/gemma-2-2b-it`) is gated on HuggingFace; running
 the evaluation requires accepting the model licence and providing an
-`HF_TOKEN`. Setup details are in `evaluation/COLAB_INSTRUCTIONS.md`.
+`HF_TOKEN`. Setup details are in `evaluation/README.md`.
 
 ---
 
