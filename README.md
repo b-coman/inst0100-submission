@@ -63,7 +63,6 @@ src/
   ingestion.py          corpus loading and chunking
 corpus/                 EU AI Act + UK GDPR + Novara policy + supporting docs
 evaluation/             50-query gold set, eval script, Colab instructions
-scripts/                corpus integrity + manifest utilities
 ```
 
 The local LLM (`google/gemma-2-2b-it`) is gated on HuggingFace; running

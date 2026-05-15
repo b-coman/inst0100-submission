@@ -4,9 +4,6 @@ Loads the three-bucket corpus (regulation, Novara deployer policy,
 Novara deployer-extras) from `corpus/manifest.json` into typed
 Document records, then refines those into article/§/section-level
 Chunks with per-chunk sentence breakdown.
-
-Pre-conditions: `corpus/manifest.json` complete, hashes verified
-(`scripts/validate_corpus.py`).
 """
 
 from __future__ import annotations
