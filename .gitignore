@@ -22,12 +22,10 @@ env/
 .idea/
 .vscode/
 
-# Project caches (per spec: embeddings + LLM responses)
+# Project caches (chunk embeddings persisted by src/simplified.py)
 cache/
 embeddings/
 embeddings_bge/
-llm_cache/
-llm_cache_simplified/
 .cache/
 
 # Streamlit

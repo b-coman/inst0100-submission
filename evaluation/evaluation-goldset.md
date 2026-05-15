@@ -1,11 +1,17 @@
 # Evaluation Gold Set — 50 Queries
 
-> Private evaluation material. Stored under `.ido4shape/`, which is gitignored
-> (see `.gitignore` line 40). Not visible on the public repo.
+> Evaluation material for the simplified compliance gap analysis system.
+> Consumed by `eval_run.py` for the four deterministic metrics, and usable
+> directly by a human marker for comparison-against-gold scoring on three
+> axes per query: status correctness, citation correctness, substance
+> correctness.
 >
-> Use for comparison-against-gold evaluation of the simplified compliance gap
-> analysis system. Score on three axes per query: status correctness,
-> citation correctness, substance correctness.
+> Section headings (SILENCES / PARTIALS / ADEQUATES / MIXED) group queries
+> by intended evaluation purpose; the authoritative per-query label is the
+> `Status:` field on each entry. A small number of queries (e.g. Q12, Q16,
+> Q17, Q18) sit under SILENCES because they share a research lens (deployer
+> obligations near the silence cluster) even though their individual Status
+> is not SILENT.
 
 ---
 
@@ -259,7 +265,7 @@ The retrieval grounding footer is deterministic given the corpus, so include it 
 - **Verification:** Read §5.2 + §3.4.
 
 ### Q21 — Transparency to natural persons / AI Act Article 50 (P2)
-- **Query:** "Are we doing enough on transparency for candidates assessed by TalentLens?" (Q4 in `test-queries.md`)
+- **Query:** "Are we doing enough on transparency for candidates assessed by TalentLens?"
 - **Status:** PARTIAL (mixed across multiple articles)
 - **Acceptable law chunk_ids:** `regulation/eu-ai-act-2024-1689#article-50`, `regulation/uk-gdpr-art-13#whole`, `regulation/uk-gdpr-art-14#whole`
 - **Acceptable policy chunk_ids:** `deployer-extras/novara-talentlens-transparency-notice#…`, `deployer/novara-ai-policy-v3.1#section-6`, `#section-4-3`
@@ -317,7 +323,7 @@ The retrieval grounding footer is deterministic given the corpus, so include it 
 - **Retrieval grounding:** Law strong / Policy strong. Pattern: well-grounded on both sides.
 - **Verification:** Read §3.4 + §3.3.
 
-### Q26 — Red-teaming for high-risk AI (Q2 in test-queries.md)
+### Q26 — Red-teaming for high-risk AI
 - **Query:** "Does our policy address red-teaming requirements before deploying a high-risk AI system to production?"
 - **Status:** ADEQUATE
 - **Acceptable law chunk_ids:** `regulation/eu-ai-act-2024-1689#article-15`, `#article-9`
@@ -398,7 +404,7 @@ The retrieval grounding footer is deterministic given the corpus, so include it 
 - **Retrieval grounding:** Law strong / Policy moderate. Pattern: well-grounded on both sides.
 - **Verification:** Read §3.2 + transparency notice.
 
-### Q33 — Multi-facet stress query (test-queries.md Q1)
+### Q33 — Multi-facet stress query
 - **Query:** "TalentLens compliance under EU AI Act Annex III §4 — am I covered on Article 13 deployer instructions, Article 14 human oversight, Article 26 logs and worker information, and the related Article 22 GDPR automated-decisions duties? Where are the gaps?"
 - **Status:** MIXED — multi-facet
 - **Acceptable law chunk_ids:** `regulation/eu-ai-act-2024-1689#article-13`, `#article-14`, `#article-26-…`, `regulation/uk-gdpr-art-22#whole`
@@ -600,10 +606,10 @@ The retrieval grounding footer is deterministic given the corpus, so include it 
 
 ## Suggested evaluation workflow
 
-1. **Run all 50 queries through `analyse()`** with `use_cache=False` for a clean pass (or `use_cache=True` and pre-warm if you want to test deterministic replay).
+1. **Run all 50 queries through `analyse()`** (or use `evaluation/eval_run.py`, which automates this against the same gold set).
 2. **For each output, record three scores** (status / citation / substance) per the rubric above, plus a separate score for the retrieval-grounding footer (does it match the predicted label and pattern?).
 3. **Aggregate**: confusion matrix on status (silent / partial / adequate / contradictory predicted vs. gold); per-article precision/recall on citation; mean substance score by category.
-4. **Failure mode analysis**: bucket the wrongs into the same categories the evaluation findings doc uses — vocabulary mismatch (1b), multi-facet retrieval (2), citation-binding hallucination (3), Limited-Risk anchoring drift, etc.
+4. **Failure mode analysis**: bucket the wrongs into common categories — vocabulary mismatch, multi-facet retrieval failure, citation-binding hallucination, Limited-Risk anchoring drift, etc.
 5. **Calibration check**: the ADEQUATE queries (Q17, Q25, Q26, Q27, Q28, Q29, Q30, Q35, Q36, Q37, Q48) form the false-positive anchor — if the system flags any of these as silent/partial in substance, calibration is too aggressive. The SILENT queries form the false-negative anchor.
 
 ## Two caveats before you run this

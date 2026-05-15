@@ -7,8 +7,6 @@ Chunks with per-chunk sentence breakdown.
 
 Pre-conditions: `corpus/manifest.json` complete, hashes verified
 (`scripts/validate_corpus.py`).
-
-AI Act extraction observations: docs/ai-act-extraction-notes.md.
 """
 
 from __future__ import annotations
@@ -164,7 +162,7 @@ def _sentences(text: str) -> tuple[str, ...]:
 
 
 def _estimate_tokens(text: str) -> int:
-    # Per docs/decisions.md §5: len // 3.5 is a reasonable English heuristic.
+    # len // 3.5 is a reasonable token-count heuristic for English prose.
     return int(len(text) / 3.5)
 
 

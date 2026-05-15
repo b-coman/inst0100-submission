@@ -1,41 +1,31 @@
 """Simplified compliance gap analysis path — single-call architecture.
 
-This is the production path. Given a compliance question, it:
+Given a compliance question, this module:
   1. Retrieves the top-5 most relevant law passages (BGE-large bi-encoder)
   2. Retrieves the top-5 most relevant policy passages (same retriever)
   3. Constructs a user message with rules + question + retrieved passages
-  4. Calls the LLM once
-  5. Returns a 3-section text response (Law / Policy / Gap)
+  4. Calls the LLM once (Gemma 2-2B, greedy decoding)
+  5. Returns a 3-section text response (Law / Policy / Gap) plus a
+     retrieval-grounding footer reporting mean/max/min BGE cosine
+     similarity per side.
 
-Empirical evidence for each design choice is documented in
-`docs/evaluation-findings.md` and `docs/decisions.md`.
-
-Deliberately not included (tested and simplified out for production):
-  - Cross-encoder reranking (Stage 9 — improved Q4 only; the additional
-    code surface and the second model dependency were not justified by
-    the marginal gain on the test set)
-  - Multi-step chain decomposition (Stage 7 — the chain produced a
-    20-row register with documented architectural failure modes)
-  - Multi-family prompt dispatch (Stage 8 extended — single-model
-    deployment for the production path)
-  - Configuration files / env-var overrides (single deployment target,
-    constants are clearer to read and review than indirect config lookup)
-  - LLM response cache key on system + user separately (single user-turn
-    template, so the user message itself is the cache key)
-
-For empirical comparisons across models / prompts / ranking strategies,
-see `docs/test-passes/`. Those test passes used a richer code surface
-that this production path has been simplified away from.
-
-Isolation invariant: this module imports only from `src.ingestion`
-(corpus loading), `src.llm.cache` (general-purpose disk cache utility),
-and external libraries. It does NOT import from src.chain, src.schema,
-or src.llm.* (other than cache).
+Deliberately kept out of this path (single-model production deployment):
+  - Cross-encoder reranking. A second model dependency was not justified
+    by the marginal gain observed on the test set.
+  - Multi-step chain decomposition. The single-call path is auditable
+    end-to-end and avoids per-step error propagation.
+  - Multi-family prompt dispatch. One deployment target keeps the prompt
+    template a single source of truth.
+  - Configuration files / env-var overrides. Constants are clearer to
+    read and review for a single-deployment system than indirect lookup.
+  - On-disk LLM response cache. Greedy decoding (do_sample=False) already
+    makes the LLM output deterministic given the same prompt; a cache
+    would only optimise latency for repeat queries, which the
+    submission's evaluation pipeline does not exercise.
 """
 from __future__ import annotations
 
 import contextlib
-import io
 import logging
 import os
 import sys
@@ -65,7 +55,6 @@ import torch
 from sentence_transformers import SentenceTransformer
 
 from src.ingestion import chunk_corpus, load_corpus
-from src.llm.cache import DiskCache
 
 
 @contextlib.contextmanager
@@ -106,8 +95,8 @@ def _quiet_load():
 
 # ───── Configuration (project defaults) ─────
 
-# BGE-large empirically outperforms the class default (multi-qa-MiniLM-L6-cos-v1)
-# on legal queries. See evaluation-findings.md Stage 5 for the comparison.
+# BGE-large empirically outperforms the class default
+# (multi-qa-MiniLM-L6-cos-v1) on legal queries.
 EMBED_MODEL_ID = "BAAI/bge-large-en-v1.5"
 
 # BGE's recommended query-instruction prefix; pre-pended to the user query
@@ -119,9 +108,8 @@ EMBED_QUERY_PREFIX = "Represent this sentence for searching relevant passages: "
 # valid HF_TOKEN is required at runtime.
 LLM_MODEL_ID = "google/gemma-2-2b-it"
 
-# Cache directories on disk
+# Cache directory on disk for chunk embeddings (one-time cost ~30s on T4).
 EMBED_CACHE_DIR = Path("embeddings_bge")
-LLM_CACHE_DIR = Path("llm_cache_simplified")
 
 # Retrieval depth: how many chunks per corpus side reach the LLM.
 TOP_K_REG = 5  # regulation passages
@@ -131,9 +119,8 @@ TOP_K_DEP = 5  # deployer policy passages
 # combined prompt from exceeding Gemma 2's 8K context window.
 SNIPPET_CHARS_LIMIT = 400
 
-# Generation parameters; greedy decoding for reproducibility.
-# See decisions.md "Greedy (deterministic) decoding for the simplified
-# architecture's LLM call" for the rationale.
+# Generation parameters; greedy decoding for deterministic, reproducible
+# outputs that the evaluation pipeline can replay exactly.
 MAX_NEW_TOKENS = 550
 REPETITION_PENALTY = 1.05
 
@@ -142,8 +129,7 @@ REPETITION_PENALTY = 1.05
 #
 # Gemma 2's chat template does not support a `system` role — only `user` and
 # `model`. We merge the rules into the user turn instead. This is the
-# Gemma-recommended pattern, validated empirically against the alternative
-# (long-system-prompt) in docs/test-passes/v4-gemma-3-4b-colab.md § "Run B".
+# Gemma-recommended pattern.
 
 USER_MESSAGE_TEMPLATE = """Follow these rules in your response:
 1. Cite chunk IDs verbatim in [square brackets].
@@ -238,13 +224,12 @@ def _format_chunks(hits) -> str:
 # notebook), applied here at chunk level over the top-K pool. We then bin
 # the mean into a verbal confidence label per side and produce a plain-
 # English pattern interpretation. Thresholds are empirically calibrated
-# against the 5-query test set in docs/test-passes/.
+# against the project's test queries.
 #
 # The labels measure retrieval-pool confidence, not output correctness.
-# Cases where retrieval is confident but the output fails (architectural
-# limits, LLM reasoning errors) are documented in
-# docs/evaluation-findings.md. The footer is a transparency signal, not
-# a correctness oracle.
+# Cases where retrieval is confident but the output is wrong reflect
+# architectural limits or LLM reasoning errors. The footer is a
+# transparency signal, not a correctness oracle.
 
 LABEL_THRESHOLD_STRONG = 0.70    # mean cosine ≥ this → "strong"
 LABEL_THRESHOLD_MODERATE = 0.60  # mean cosine ≥ this → "moderate", below → "weak"
@@ -306,7 +291,6 @@ def _format_retrieval_grounding(reg_hits: list, dep_hits: list) -> str:
 _retriever: _BGERetriever | None = None
 _llm_tokenizer = None
 _llm_model = None
-_llm_cache: DiskCache | None = None
 
 
 def _device() -> str:
@@ -391,16 +375,6 @@ def _ensure_llm():
     return _llm_tokenizer, _llm_model
 
 
-def _ensure_cache() -> DiskCache:
-    """Lazy-load the LLM response cache. Keyed on (rendered_user_message,
-    model_id), so identical queries return identical cached outputs.
-    """
-    global _llm_cache
-    if _llm_cache is None:
-        _llm_cache = DiskCache(cache_dir=LLM_CACHE_DIR)
-    return _llm_cache
-
-
 def _call_llm(tokenizer, model, user_msg: str) -> str:
     """Single LLM call with greedy decoding.
 
@@ -427,7 +401,7 @@ def _call_llm(tokenizer, model, user_msg: str) -> str:
 
 # ───── Public API ─────
 
-def analyse(query: str, *, use_cache: bool = True) -> str:
+def analyse(query: str) -> str:
     """Run compliance gap analysis on `query`. Returns a 3-section text
     response with a retrieval-grounding footer appended.
 
@@ -439,10 +413,9 @@ def analyse(query: str, *, use_cache: bool = True) -> str:
       5. Append retrieval grounding footer (mean/max/min + label + pattern)
       6. Return combined text
 
-    Caches the LLM response (not the footer) on (rendered_prompt, model_id)
-    so re-runs of the same query are sub-second. The footer is recomputed
-    each call from the retrieval scores — both LLM output and footer are
-    deterministic given the same query.
+    Greedy decoding (do_sample=False) makes the LLM output deterministic
+    given the same prompt; the footer is recomputed each call from the
+    retrieval scores.
     """
     retriever = _ensure_retriever()
     reg_hits = retriever.retrieve(query, top_k=TOP_K_REG, corpus_filter="REG")
@@ -456,21 +429,10 @@ def analyse(query: str, *, use_cache: bool = True) -> str:
         dep_text=_format_chunks(dep_hits),
     )
 
-    cached_llm_output = None
-    if use_cache:
-        cache = _ensure_cache()
-        cached_llm_output = cache.get(user_msg, LLM_MODEL_ID)
-
-    if cached_llm_output is not None:
-        print("[simplified] Cache hit")
-        llm_output = cached_llm_output
-    else:
-        tokenizer, model = _ensure_llm()
-        print("[simplified] Generating response...")
-        t0 = time.time()
-        llm_output = _call_llm(tokenizer, model, user_msg)
-        print(f"[simplified]   generated in {time.time()-t0:.1f}s")
-        if use_cache:
-            cache.set(user_msg, LLM_MODEL_ID, llm_output)
+    tokenizer, model = _ensure_llm()
+    print("[simplified] Generating response...")
+    t0 = time.time()
+    llm_output = _call_llm(tokenizer, model, user_msg)
+    print(f"[simplified]   generated in {time.time()-t0:.1f}s")
 
     return llm_output + _format_retrieval_grounding(reg_hits, dep_hits)

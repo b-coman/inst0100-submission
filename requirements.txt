@@ -13,6 +13,3 @@ diskcache==5.6.3
 
 # Sentence segmentation (used by ingestion to split chunks into sentences)
 spacy==3.8.2
-
-# Tests
-pytest==8.3.4

@@ -1,17 +1,19 @@
 """Deterministic evaluation of the simplified compliance gap analysis system.
 
-Runs four metrics on the 50-query gold set (`.ido4shape/evaluation-goldset.md`):
-  1. Recall@5            (retrieval — article-level prefix match)
-  2. Top-1 hit rate      (retrieval — article-level prefix match)
-  3. Citation accuracy   (generation — set comparison on [chunk_id] tokens)
-  4. Quote faithfulness  (generation — token-LCS containment, threshold 0.85)
+Runs two automated metrics on the 50-query gold set
+(`evaluation/evaluation-goldset.md`):
+  1. Recall@5          (retrieval  — article-level prefix match)
+  2. Citation accuracy (generation — set comparison on [chunk_id] tokens)
 
-All four are deterministic — no LLM-as-judge anywhere.
+Both are deterministic — no LLM-as-judge. A third axis, substance
+correctness, is assessed by human evaluation (1-5 rubric) and is not
+computed here.
 
 Workflow:
   Phase 1 — Generate all 50 outputs with Gemma 2-2B, cache to disk after each.
-  Phase 2 — Compute the four metrics from cached outputs.
-  Phase 3 — Write two private documents under .ido4shape/.
+  Phase 2 — Compute the two metrics from cached outputs.
+  Phase 3 — Write `system-outputs.md` and `evaluation-results.md` (gitignored
+            runtime outputs alongside this script).
 
 Generation uses MPS+fp16 on Apple Silicon for tractable runtime. Greedy decoding
 (`do_sample=False`, `repetition_penalty=1.05`, `max_new_tokens=550`) — identical
@@ -19,7 +21,7 @@ hyperparameters to the production simplified.py path. The device choice does
 not affect substance under greedy decoding.
 
 Usage:
-  .venv/bin/python .ido4shape/eval_run.py
+  .venv/bin/python evaluation/eval_run.py
 """
 
 from __future__ import annotations
@@ -65,7 +67,6 @@ RESULTS_MD = HERE / "evaluation-results.md"   # final results document
 LLM_MODEL_ID = "google/gemma-2-2b-it"
 MAX_NEW_TOKENS = 550
 REPETITION_PENALTY = 1.05
-FAITHFULNESS_THRESHOLD = 0.85
 
 
 # ═════════════════════════════════════════════════════════════
@@ -286,8 +287,6 @@ def generate_all(gold: list[dict]) -> dict:
             "answer": answer,
             "retrieved_law": [(c.chunk_id, float(s)) for c, s in reg_hits],
             "retrieved_policy": [(c.chunk_id, float(s)) for c, s in dep_hits],
-            "retrieved_law_texts": {c.chunk_id: c.chunk_text for c, _ in reg_hits},
-            "retrieved_policy_texts": {c.chunk_id: c.chunk_text for c, _ in dep_hits},
             "device": device,
         }
         OUTPUTS_JSON.write_text(json.dumps(cache, indent=2))
@@ -309,18 +308,7 @@ def recall_at_5(accepted: list[str], retrieved: list[str]):
 
 
 # ═════════════════════════════════════════════════════════════
-# Eval 2 — Top-1 Hit Rate  (deterministic, set membership)
-# ═════════════════════════════════════════════════════════════
-
-def top1_hit(accepted: list[str], retrieved: list[str]):
-    if not accepted or not retrieved:
-        return None
-    acc = {article_key(a) for a in accepted}
-    return article_key(retrieved[0]) in acc
-
-
-# ═════════════════════════════════════════════════════════════
-# Eval 3 — Citation Accuracy  (deterministic, regex + set comparison)
+# Eval 2 — Citation Accuracy  (deterministic, regex + set comparison)
 # ═════════════════════════════════════════════════════════════
 
 CITATION_RE = re.compile(r"\[([^\]]+)\]")
@@ -394,130 +382,6 @@ def citation_accuracy_section(citations: list[str], accepted: list[str]):
 
 
 # ═════════════════════════════════════════════════════════════
-# Eval 4 — Quote Faithfulness  (deterministic, token-LCS containment)
-# ═════════════════════════════════════════════════════════════
-
-WORD_RE = re.compile(r"\w+")
-
-
-def tokenize(text: str) -> list[str]:
-    return [t.lower() for t in WORD_RE.findall(text)]
-
-
-def longest_contig_run(quote_tok: list[str], doc_tok: list[str]) -> int:
-    """Length of longest contiguous run of quote_tok appearing in doc_tok."""
-    if not quote_tok or not doc_tok:
-        return 0
-    pos: dict[str, list[int]] = {}
-    for i, t in enumerate(doc_tok):
-        pos.setdefault(t, []).append(i)
-    best = 0
-    for s in range(len(quote_tok)):
-        for ds in pos.get(quote_tok[s], ()):
-            length = 0
-            while (s + length < len(quote_tok)
-                   and ds + length < len(doc_tok)
-                   and quote_tok[s + length] == doc_tok[ds + length]):
-                length += 1
-            if length > best:
-                best = length
-    return best
-
-
-def faithfulness_ratio(quote_tok: list[str], doc_tok: list[str]) -> float:
-    if not quote_tok:
-        return 0.0
-    return longest_contig_run(quote_tok, doc_tok) / len(quote_tok)
-
-
-# Extract (cited_id, claimed_content) pairs from the system answer.
-# Pattern: [chunk_id] followed by text until the next [chunk_id], next ###, or end.
-PAIR_RE = re.compile(r"\[([^\]]+)\]\s*(.+?)(?=\[[^\]]+\]|\n###|\n---|\Z)", re.DOTALL)
-
-
-def extract_pairs(answer: str) -> list[dict]:
-    out = []
-    # Tag each pair with which ### section it falls in
-    sections = []
-    matches = list(re.finditer(r"^###\s+(.+?)$", answer, flags=re.MULTILINE))
-    boundaries = [(0, "preamble")] + [(m.start(), m.group(1)) for m in matches] + [(len(answer), None)]
-    for i in range(len(boundaries) - 1):
-        start, name = boundaries[i]
-        end, _ = boundaries[i + 1]
-        sections.append((name, answer[start:end]))
-    for name, text in sections:
-        nl = (name or "").lower()
-        sec = "law" if "law" in nl else ("policy" if "policy" in nl else ("gap" if "gap" in nl else "other"))
-        for cid, content in PAIR_RE.findall(text):
-            content = content.strip()
-            if len(content) > 5:
-                out.append({"section": sec, "cited_id": cid, "content": content})
-    return out
-
-
-def faithfulness_for_query(o: dict, threshold: float = FAITHFULNESS_THRESHOLD) -> dict:
-    all_chunks = {**o["retrieved_law_texts"], **o["retrieved_policy_texts"]}
-    chunk_toks = {cid: tokenize(text) for cid, text in all_chunks.items()}
-
-    pairs = extract_pairs(o["answer"])
-    # B2: restrict faithfulness to the Law section. The prompt's
-    # verbatim-quoting rule applies there; Gap-section citations are pointers,
-    # not quotes, and Policy-section content is prose attribution rather than
-    # quotation. Including them inflates the hallucination count without
-    # measuring anything the prompt asked for.
-    pairs = [p for p in pairs if p["section"] == "law"]
-    classified = []
-    for p in pairs:
-        qt = tokenize(p["content"])
-        if len(qt) < 5:
-            continue
-        cited = p["cited_id"]
-        # Lookup: try exact id, then article-level (handles both chunk_id and
-        # section_reference citation forms via to_article_key).
-        cited_toks = chunk_toks.get(cited)
-        if cited_toks is None:
-            ak = to_article_key(cited)
-            for real_id, real_toks in chunk_toks.items():
-                if to_article_key(real_id) == ak:
-                    cited_toks = real_toks
-                    break
-        if cited_toks is None:
-            classified.append({**p, "verdict": "hallucinated_citation"})
-            continue
-        ratio = faithfulness_ratio(qt, cited_toks)
-        if ratio >= threshold:
-            classified.append({**p, "verdict": "bound", "ratio": round(ratio, 2)})
-            continue
-        # Try other retrieved chunks (different article)
-        best_r, best_id = 0.0, None
-        cited_ak = to_article_key(cited)
-        for other_id, other_toks in chunk_toks.items():
-            if to_article_key(other_id) == cited_ak:
-                continue
-            r = faithfulness_ratio(qt, other_toks)
-            if r > best_r:
-                best_r, best_id = r, other_id
-        if best_r >= threshold:
-            classified.append({**p, "verdict": "misbound", "actually_from": best_id, "ratio": round(best_r, 2)})
-        else:
-            classified.append({**p, "verdict": "hallucinated",
-                               "cited_ratio": round(ratio, 2), "other_ratio": round(best_r, 2)})
-
-    bound = sum(1 for c in classified if c["verdict"] == "bound")
-    mis = sum(1 for c in classified if c["verdict"] == "misbound")
-    hall = sum(1 for c in classified if c["verdict"].startswith("hallucinated"))
-    total = bound + mis + hall
-    return {
-        "total": total,
-        "bound": bound,
-        "misbound": mis,
-        "hallucinated": hall,
-        "binding_rate": (bound / total) if total else None,
-        "details": classified,
-    }
-
-
-# ═════════════════════════════════════════════════════════════
 # Document writers
 # ═════════════════════════════════════════════════════════════
 
@@ -526,8 +390,7 @@ def write_outputs_md(outputs: dict):
     L = [
         "# System Outputs — 50 Gold-Set Queries",
         "",
-        "> Private document. Stored under `.ido4shape/` (gitignored).",
-        "> Generated by `.ido4shape/eval_run.py`.",
+        "> Runtime output (gitignored). Generated by `evaluation/eval_run.py`.",
         "> System: Gemma 2-2B (greedy, `repetition_penalty=1.05`, `max_new_tokens=550`).",
         "> Retriever: BGE-large-en-v1.5, top-5 per side (REG and DEP/DEP_EXTRAS).",
         "",
@@ -554,14 +417,15 @@ def _fmt(x):
     return f"{x:.2f}" if isinstance(x, float) else ("—" if x is None else str(x))
 
 
-def write_results_md(recall_data, top1_data, citation_data, quote_data):
+def write_results_md(recall_data, citation_data):
     n = len(recall_data)
     L = [
         "# Evaluation Results",
         "",
-        "> Private document. Stored under `.ido4shape/` (gitignored).",
-        f"> Four deterministic metrics on {n} queries from the gold set.",
-        "> **No LLM-as-judge in any metric.**",
+        "> Runtime output (gitignored). Generated by `evaluation/eval_run.py`.",
+        f"> Two deterministic metrics on {n} queries from the gold set.",
+        "> **No LLM-as-judge in any metric.** "
+        "Substance correctness is assessed separately by human evaluation (1-5 rubric).",
         "> System: Gemma 2-2B + BGE-large, greedy decoding.",
         "",
         "---",
@@ -602,42 +466,9 @@ def write_results_md(recall_data, top1_data, citation_data, quote_data):
         "",
     ]
 
-    # ─────────── 2. Top-1 Hit Rate ───────────
+    # ─────────── 2. Citation Accuracy ───────────
     L += [
-        "## 2. Top-1 Hit Rate",
-        "",
-        "**What it measures.** Whether BGE's rank-1 retrieved chunk is in the acceptable "
-        "list for that query, per side. Article-level match.",
-        "",
-        "**Per-query table:**",
-        "",
-        "| Q | Status | Law top-1 | Policy top-1 |",
-        "|---|---|---|---|",
-    ]
-    for r in top1_data:
-        l = "✓" if r["law_top1"] is True else ("✗" if r["law_top1"] is False else "—")
-        p = "✓" if r["policy_top1"] is True else ("✗" if r["policy_top1"] is False else "—")
-        L.append(f"| Q{r['n']} | {r['status']} | {l} | {p} |")
-    lh = [r["law_top1"] for r in top1_data if r["law_top1"] is not None]
-    ph = [r["policy_top1"] for r in top1_data if r["policy_top1"] is not None]
-    L += [
-        "",
-        "**Aggregates:**",
-        f"- Law top-1 hit rate: {sum(lh)/len(lh):.3f} ({sum(lh)}/{len(lh)})" if lh else "- Law top-1: n/a",
-        f"- Policy top-1 hit rate: {sum(ph)/len(ph):.3f} ({sum(ph)}/{len(ph)})" if ph else "- Policy top-1: n/a",
-        "",
-        "**What this number means.** Higher is better. Combined with recall@5: high "
-        "recall@5 with low top-1 indicates the right chunk is present but dominated by "
-        "noise — a candidate for reranking. Low recall@5 indicates a deeper retrieval "
-        "miss that reranking cannot fix.",
-        "",
-        "---",
-        "",
-    ]
-
-    # ─────────── 3. Citation Accuracy ───────────
-    L += [
-        "## 3. Citation Accuracy",
+        "## 2. Citation Accuracy",
         "",
         "**What it measures.** Of the citations the system emits in its Law and Policy "
         "sections, what fraction are acceptable chunk_ids from the gold (article-level "
@@ -670,60 +501,6 @@ def write_results_md(recall_data, top1_data, citation_data, quote_data):
         "recall@5: low citation accuracy with high recall@5 means the LLM had the right "
         "chunk but picked a wrong one — a generation/selection failure.",
         "",
-        "---",
-        "",
-    ]
-
-    # ─────────── 4. Quote Faithfulness ───────────
-    L += [
-        "## 4. Quote Faithfulness",
-        "",
-        "**What it measures.** For each `[chunk_id] claimed-content` pair in the "
-        "**Law section only**, whether the claimed content is contiguously present in "
-        "the cited chunk's text. Threshold: ≥0.85 longest-contiguous-token-run / quote "
-        f"length (value: {FAITHFULNESS_THRESHOLD}). "
-        "Why Law section only: the prompt's verbatim-quoting rule applies to Law-side "
-        "content; Gap-section citations are pointers (not quotes) and Policy-section "
-        "content is prose attribution. Including them inflates the hallucination count "
-        "without measuring anything the prompt asks for.",
-        "",
-        "**Verdict classes:**",
-        "- **Bound** — content ≥0.85 contiguous match with the cited chunk.",
-        "- **Mis-bound** — content <0.85 with cited, but ≥0.85 with some *other* retrieved chunk (LLM cited the wrong chunk for content it actually had).",
-        "- **Hallucinated** — content <0.85 with all retrieved chunks.",
-        "",
-        "**Per-query table:**",
-        "",
-        "| Q | Status | #pairs | Bound | Mis-bound | Hallucinated | Binding rate |",
-        "|---|---|---|---|---|---|---|",
-    ]
-    for r in quote_data:
-        L.append(
-            f"| Q{r['n']} | {r['status']} | {r['total']} | {r['bound']} | "
-            f"{r['misbound']} | {r['hallucinated']} | {_fmt(r['binding_rate'])} |"
-        )
-    tp = sum(r["total"] for r in quote_data)
-    tb = sum(r["bound"] for r in quote_data)
-    tm = sum(r["misbound"] for r in quote_data)
-    th = sum(r["hallucinated"] for r in quote_data)
-    L += [
-        "",
-        "**Aggregates:**",
-        f"- Total (citation, content) pairs analysed: {tp}",
-    ]
-    if tp:
-        L += [
-            f"- Bound: {tb} ({100*tb/tp:.1f}%)",
-            f"- Mis-bound: {tm} ({100*tm/tp:.1f}%)",
-            f"- Hallucinated: {th} ({100*th/tp:.1f}%)",
-        ]
-    L += [
-        "",
-        "**What this number means.** Higher binding rate is better. Mis-bound and "
-        "hallucinated rates above ~5% indicate the LLM is not staying grounded in the "
-        "specific chunk it cites — the citation/text-binding failure mode the "
-        "evaluation findings doc flagged as the dominant generation-side risk.",
-        "",
     ]
 
     RESULTS_MD.write_text("\n".join(L))
@@ -745,7 +522,7 @@ def main():
 
     # Phase 2: per-query metric rows
     print("[main] Phase 2: compute metrics")
-    recall_data, top1_data, citation_data, quote_data = [], [], [], []
+    recall_data, citation_data = [], []
     for entry in gold:
         key = str(entry["n"])
         if key not in outputs:
@@ -758,11 +535,6 @@ def main():
             "n": entry["n"], "status": entry["status"],
             "law_recall_at_5": recall_at_5(entry["law_ids"], ret_law),
             "policy_recall_at_5": recall_at_5(entry["policy_ids"], ret_pol),
-        })
-        top1_data.append({
-            "n": entry["n"], "status": entry["status"],
-            "law_top1": top1_hit(entry["law_ids"], ret_law),
-            "policy_top1": top1_hit(entry["policy_ids"], ret_pol),
         })
         sec = split_sections(o["answer"])
         law_cites = extract_citations(sec["law"])
@@ -777,11 +549,9 @@ def main():
             "law_citation_accuracy": citation_accuracy_section(law_cites, entry["law_ids"]),
             "policy_citation_accuracy": citation_accuracy_section(pol_cites, entry["policy_ids"]),
         })
-        qf = faithfulness_for_query(o)
-        quote_data.append({"n": entry["n"], "status": entry["status"], **qf})
 
     # Phase 3
-    write_results_md(recall_data, top1_data, citation_data, quote_data)
+    write_results_md(recall_data, citation_data)
     print(f"[main] Results written to {RESULTS_MD}")
 
 

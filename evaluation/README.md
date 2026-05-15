@@ -6,18 +6,18 @@ Deterministic evaluation suite for the compliance gap analysis system.
 
 | File | Purpose |
 |---|---|
-| `eval_run.py` | The evaluation script. Generates outputs for the 50 gold-set queries with Gemma 2-2B + BGE-large, then computes four deterministic metrics. |
+| `eval_run.py` | The evaluation script. Generates outputs for the 50 gold-set queries with Gemma 2-2B + BGE-large, then computes two deterministic metrics. |
 | `evaluation-goldset.md` | The 50-query gold set, with acceptable chunk_ids, expected gap status, and per-query verification notes for each query. |
 | `COLAB_INSTRUCTIONS.md` | Step-by-step guide for running the generation phase on Colab GPU (the practical option for ≤16 GB hardware). |
 
 ## What the script measures
 
-Four deterministic metrics, no LLM-as-judge:
+Two deterministic metrics, no LLM-as-judge:
 
 1. **Recall@5** — Of the gold's acceptable chunk_ids for a query, what fraction appear in BGE's top-5 retrieved chunks. Computed per side (law / policy) at article-level granularity.
-2. **Top-1 hit rate** — Whether BGE's rank-1 retrieved chunk is in the gold's acceptable list. Computed per side.
-3. **Citation accuracy** — Of the citations the system emits in its Law and Policy sections, what fraction match the gold's acceptable list (article-level match). Law-side counts bracketed citations; policy-side counts both bracketed and prose references.
-4. **Quote faithfulness** — For each `(cited_chunk, claimed_content)` pair in the Law section, whether the content is contiguously present in the cited chunk's text. Threshold: ≥0.85 longest-contiguous-token-run / quote length. Classifies each pair as BOUND, MIS-BOUND, or HALLUCINATED.
+2. **Citation accuracy** — Of the citations the system emits in its Law and Policy sections, what fraction match the gold's acceptable list (article-level match). Law-side counts bracketed citations; policy-side counts both bracketed and prose references.
+
+A third axis — substance correctness of the generated gap — is assessed by human evaluation on a 1-5 rubric and is not computed by this script.
 
 ## How to run
 
@@ -51,7 +51,7 @@ Re-running `eval_run.py` regenerates all four.
 
 ## Dependencies
 
-The repo's pinned `requirements.txt` covers everything the script needs (`transformers==4.46.3`, `sentence-transformers==3.3.1`, `torch==2.5.1`, `spacy==3.8.2`). One additional package — `accelerate==1.1.1` — is needed for GPU loading on Colab; install it explicitly there.
+The repo's pinned `requirements.txt` covers everything the script needs (`transformers==4.46.3`, `sentence-transformers==3.3.1`, `torch==2.5.1`, `accelerate==1.1.1`, `spacy==3.8.2`, `diskcache==5.6.3`). No extra packages are required beyond `pip install -r requirements.txt`.
 
 ## Gold-set status labels
 

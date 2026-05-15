@@ -10,20 +10,19 @@ single LLM inference call (Gemma 2-2B).
 
 ---
 
-## Quick start
+## Demo
 
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -r requirements.txt
-PYTHONPATH=$PWD python -m src.ui.simple_chat
-```
+The system is run via a Colab notebook (free T4 GPU):
 
-Type a compliance question. The system returns a three-section gap
-analysis with a retrieval-grounding footer.
+- [`colab/run_simplified_colab.ipynb`](colab/run_simplified_colab.ipynb)
 
-The local LLM (`google/gemma-2-2b-it`) is gated on HuggingFace; you'll
-need a `HF_TOKEN` environment variable or `huggingface-cli login` once
-to access it.
+Open in Colab → Runtime → Change runtime type → **GPU (T4)** → Run all.
+Section 4 of the notebook runs a single configurable query; Section 5
+(optional) runs five demonstration queries and saves the outputs.
+
+The local LLM (`google/gemma-2-2b-it`) is gated on HuggingFace. Accept
+the licence on its model page, then add `HF_TOKEN` as a Colab secret
+(left sidebar → key icon) before running.
 
 ---
 
@@ -31,15 +30,14 @@ to access it.
 
 1. **Retrieval.** BGE-large bi-encoder embeds the user query, retrieves
    top-5 relevant law passages and top-5 relevant deployer-policy
-   passages from a 600-chunk legal corpus (EU AI Act, UK GDPR, Novara
+   passages from a ~600-chunk legal corpus (EU AI Act, UK GDPR, Novara
    policy and supporting documents).
 2. **Generation.** Single LLM call (Gemma 2-2B, greedy decoding).
    Prompt template merges the rules into the user turn (Gemma 2 chat
    templates do not support a system role).
 3. **Grounding.** A footer reports the retrieval-pool confidence per
-   side using mean / max / min cosine similarity (the three summary
-   statistics taught in the INST0100 class example) plus a verbal
-   label and pattern interpretation.
+   side using mean / max / min cosine similarity plus a verbal label
+   and pattern interpretation.
 
 Output shape:
 
@@ -63,15 +61,14 @@ Retrieval grounding (based on BGE cosine across top-5 chunks):
 
 ---
 
-## Demo
+## Evaluation
 
-A Colab notebook is available for the live demonstration:
-
-- [`colab/run_simplified_colab.ipynb`](colab/run_simplified_colab.ipynb)
-
-Open in Colab → Runtime → GPU → Run all. Section 4 of the notebook
-runs a single configurable query; Section 5 (optional) runs all five
-evaluation queries and saves the outputs.
+A separate 50-query deterministic evaluation suite lives in
+[`evaluation/`](evaluation/), with two automated metrics (recall@5 and
+citation accuracy) plus a human substance-correctness rubric. See
+[`evaluation/README.md`](evaluation/README.md) and
+[`evaluation/COLAB_INSTRUCTIONS.md`](evaluation/COLAB_INSTRUCTIONS.md)
+to reproduce.
 
 ---
 
@@ -79,31 +76,13 @@ evaluation queries and saves the outputs.
 
 ```
 src/
-  simplified.py         single-call architecture; the production path
+  simplified.py         single-call architecture
   ingestion.py          corpus loading and chunking
-  ui/simple_chat.py     interactive CLI
-  llm/cache.py          DiskCache utility
 corpus/                 EU AI Act + UK GDPR + Novara policy + supporting docs
 colab/                  Colab notebook for the demonstration
-docs/                   evaluation findings, decisions, test passes, diagrams
-tests/                  pytest smoke tests
+evaluation/             50-query gold set, eval script, Colab instructions
+scripts/                corpus integrity + manifest utilities
 ```
-
----
-
-## Where the empirical work lives
-
-- [`docs/evaluation-findings.md`](docs/evaluation-findings.md) — nine
-  stages mapping the empirical journey: chain → simplified, model
-  scaling, family comparison, prompt format, ranking strategy. The
-  primary source for the report's Critical Analysis dimension.
-- [`docs/decisions.md`](docs/decisions.md) — per-decision rationale
-  with viva-ready answers for likely probes.
-- [`docs/test-passes/`](docs/test-passes/) — five verbatim run-outputs
-  from cross-model and cross-strategy ablations.
-- [`docs/architecture-diagrams.html`](docs/architecture-diagrams.html)
-  — visual reference for the two architectures evaluated (chain and
-  simplified).
 
 ---
 
