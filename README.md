@@ -10,22 +10,6 @@ single LLM inference call (Gemma 2-2B).
 
 ---
 
-## Demo
-
-The system is run via a Colab notebook (free T4 GPU):
-
-- [`colab/run_simplified_colab.ipynb`](colab/run_simplified_colab.ipynb)
-
-Open in Colab → Runtime → Change runtime type → **GPU (T4)** → Run all.
-Section 4 of the notebook runs a single configurable query; Section 5
-(optional) runs five demonstration queries and saves the outputs.
-
-The local LLM (`google/gemma-2-2b-it`) is gated on HuggingFace. Accept
-the licence on its model page, then add `HF_TOKEN` as a Colab secret
-(left sidebar → key icon) before running.
-
----
-
 ## How it works
 
 1. **Retrieval.** BGE-large bi-encoder embeds the user query, retrieves
@@ -79,10 +63,13 @@ src/
   simplified.py         single-call architecture
   ingestion.py          corpus loading and chunking
 corpus/                 EU AI Act + UK GDPR + Novara policy + supporting docs
-colab/                  Colab notebook for the demonstration
 evaluation/             50-query gold set, eval script, Colab instructions
 scripts/                corpus integrity + manifest utilities
 ```
+
+The local LLM (`google/gemma-2-2b-it`) is gated on HuggingFace; running
+the evaluation requires accepting the model licence and providing an
+`HF_TOKEN`. Setup details are in `evaluation/COLAB_INSTRUCTIONS.md`.
 
 ---
 
