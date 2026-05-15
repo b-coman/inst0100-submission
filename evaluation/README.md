@@ -51,7 +51,7 @@ Re-running `eval_run.py` regenerates all four.
 
 ## Dependencies
 
-The repo's pinned `requirements.txt` covers everything the script needs (`transformers==4.46.3`, `sentence-transformers==3.3.1`, `torch==2.5.1`, `accelerate==1.1.1`, `spacy==3.8.2`). No extra packages are required beyond `pip install -r requirements.txt`.
+The repo's pinned `requirements.txt` covers everything the script needs (`numpy==2.1.3`, `torch==2.5.1`, `sentence-transformers==3.3.1`, `transformers==4.46.3`, `accelerate==1.1.1`). No extra packages are required beyond `pip install -r requirements.txt`.
 
 ## Gold-set status labels
 

@@ -135,27 +135,6 @@ class Chunk:
     chunk_text: str
     file_path: str
     sha256_short: str
-    sentences: tuple[str, ...]
-
-
-_NLP = None
-
-
-def _get_sentencizer():
-    """Lazy-init spaCy sentencizer per the week-7 RAG tutorial pattern."""
-    global _NLP
-    if _NLP is None:
-        from spacy.lang.en import English
-        _NLP = English()
-        _NLP.add_pipe("sentencizer")
-    return _NLP
-
-
-def _sentences(text: str) -> tuple[str, ...]:
-    if not text.strip():
-        return ()
-    nlp = _get_sentencizer()
-    return tuple(s.text.strip() for s in nlp(text).sents if s.text.strip())
 
 
 def _estimate_tokens(text: str) -> int:
@@ -364,8 +343,7 @@ def _dispatch_chunker(doc: Document) -> list[tuple[str, str, str]]:
 
 
 def chunk_corpus(documents: list[Document]) -> list[Chunk]:
-    """Refine file-level Documents into article/§/section-level Chunks
-    with per-chunk sentence breakdown for FLEX-3 aggregation."""
+    """Refine file-level Documents into article/§/section-level Chunks."""
     chunks: list[Chunk] = []
     for doc in documents:
         for anchor, label, body in _dispatch_chunker(doc):
@@ -379,7 +357,6 @@ def chunk_corpus(documents: list[Document]) -> list[Chunk]:
                 chunk_text=body,
                 file_path=doc.file_path,
                 sha256_short=doc.sha256_short,
-                sentences=_sentences(body),
             ))
     return chunks
 
@@ -394,8 +371,7 @@ def _get_st_model(model_name: str):
     """Lazy-load + cache SentenceTransformer instances at module level.
 
     Avoids the slow sentence_transformers import + model load when only
-    ING-01/ING-02 is being exercised. Same singleton pattern as the
-    spaCy sentencizer in ING-02.
+    corpus loading and chunking are being exercised.
     """
     if model_name not in _ST_MODELS:
         from sentence_transformers import SentenceTransformer
